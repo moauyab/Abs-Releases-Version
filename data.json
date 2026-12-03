@@ -1,0 +1,96 @@
+{
+  "organization": "ADVBUSSOL",
+  "project": "ABS-Central",
+  "generated": "2026-12-01T07:29:15Z",
+  "updated": "",
+  "customers": [
+    {
+      "id": "ABSDev",
+      "displayName": "ABS Dev Server"
+    },
+    {
+      "id": "AlMajal",
+      "displayName": "Al Majal Business Park"
+    },
+    {
+      "id": "Estarta",
+      "displayName": "Estarta Solutions"
+    },
+    {
+      "id": "JRF",
+      "displayName": "Jordan River Foundation"
+    },
+    {
+      "id": "TGS",
+      "displayName": "Technical Gas Pipeline Operation Services"
+    },
+    {
+      "id": "Waffir",
+      "displayName": "Waffir Hypermarket"
+    },
+    {
+      "id": "Waseela",
+      "displayName": "Waseela"
+    }
+  ],
+  "projects": [
+    {
+      "id": "approval-portal-frontend",
+      "displayName": "Approval Portal - Frontend",
+      "newest": null
+    },
+    {
+      "id": "approval-portal-backend",
+      "displayName": "Approval Portal - Backend",
+      "newest": null
+    }
+  ],
+  "grid": {
+    "approval-portal-frontend": {
+      "ABSDev": {
+        "version": null
+      },
+      "Waffir": {
+        "version": null
+      },
+      "JRF": {
+        "version": null
+      },
+      "TGS": {
+        "version": null
+      },
+      "AlMajal": {
+        "version": null
+      },
+      "Estarta": {
+        "version": null
+      },
+      "Waseela": {
+        "version": null
+      }
+    },
+    "approval-portal-backend": {
+      "ABSDev": {
+        "version": null
+      },
+      "Waffir": {
+        "version": null
+      },
+      "JRF": {
+        "version": null
+      },
+      "TGS": {
+        "version": null
+      },
+      "AlMajal": {
+        "version": null
+      },
+      "Estarta": {
+        "version": null
+      },
+      "Waseela": {
+        "version": null
+      }
+    }
+  }
+}
