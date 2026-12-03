@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABS release version matrix</title>
+<style>
+/* ---------------------------------------------------------------------------
+   Light only, on purpose: this page is embedded in an Azure DevOps dashboard
+   widget and projected in meetings, so it must not follow whatever theme the
+   viewer's laptop happens to be set to.
+   --------------------------------------------------------------------------- */
+:root{
+  --navy:#21295C; --navy-2:#2E3875; --ink:#161C2B; --muted:#6B7A8C; --faint:#94A3B4;
+  --line:#E3E9F0; --bg:#F7F9FC; --card:#FFFFFF;
+  --ok:#0B6B3A; --ok-bg:#E8F5EE; --ok-line:#BCE0CC;
+  --old:#96590A; --old-bg:#FDF3E0; --old-line:#F2D9A8;
+  --wait:#64748B; --wait-bg:#EFF3F8;
+  --shadow:0 1px 2px rgba(22,28,43,.05), 0 8px 24px -12px rgba(22,28,43,.18);
+  --shadow-lift:0 2px 4px rgba(22,28,43,.06), 0 16px 32px -14px rgba(22,28,43,.26);
+  --ease:cubic-bezier(.22,.8,.3,1);
+  --fast:220ms; --mid:420ms; --slow:700ms;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:15px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px 48px}
+
+/* ---------- header ---------- */
+/* The stat cards deliberately sit over the bottom edge of the navy band, so
+   the bottom padding has to leave room for that overlap plus breathing space
+   under the title. */
+.topbar{
+  background:var(--navy); color:#fff; padding:24px 0 72px; margin-bottom:-44px;
+  animation:slideDown var(--slow) var(--ease) both;
+}
+.topbar .wrap{padding-bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.brand{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;opacity:.62;width:100%;margin-bottom:4px}
+h1{margin:0;font-size:25px;font-weight:600;letter-spacing:-.2px}
+.spacer{flex:1}
+.status{
+  display:inline-flex;align-items:center;gap:8px;font-size:12.5px;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);
+  padding:6px 13px;border-radius:999px;transition:background var(--fast) var(--ease);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:#7FD3A0;position:relative}
+.dot::after{
+  content:'';position:absolute;inset:-4px;border-radius:50%;
+  border:1px solid #7FD3A0;opacity:0;animation:ping 2.4s var(--ease) infinite;
+}
+.status.stale .dot{background:var(--faint)} .status.stale .dot::after{display:none}
+
+/* ---------- stat strip ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px;
+       margin-bottom:26px;position:relative;z-index:1}
+.stat{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;
+  box-shadow:var(--shadow);display:flex;align-items:center;gap:16px;
+  animation:rise var(--slow) var(--ease) both;animation-delay:calc(var(--i,0)*70ms + 120ms);
+  transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
+}
+.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}
+.stat .label{font-size:12px;color:var(--muted);letter-spacing:.3px}
+.stat .value{font-size:27px;font-weight:600;line-height:1.2;letter-spacing:-.5px}
+.stat .value small{font-size:15px;font-weight:400;color:var(--faint)}
+.stat .note{font-size:11.5px;color:var(--faint);margin-top:2px}
+.stat.warn .value{color:var(--old)}
+.ring{width:52px;height:52px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
+.ring .track{stroke:var(--line)}
+.ring .bar{stroke:var(--ok);stroke-dasharray:138;stroke-dashoffset:138;
+           transition:stroke-dashoffset 1.1s var(--ease) .25s}
+
+/* ---------- tabs ---------- */
+.tabs{position:relative;display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tabs button{
+  appearance:none;border:0;background:none;cursor:pointer;padding:11px 18px;font:inherit;
+  font-size:14px;color:var(--muted);position:relative;z-index:1;
+  transition:color var(--fast) var(--ease);
+}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--navy);font-weight:600}
+.tabs button:focus-visible{outline:2px solid var(--navy-2);outline-offset:-3px;border-radius:6px}
+.ink{position:absolute;bottom:-1px;height:2px;background:var(--navy);border-radius:2px;
+     transition:left var(--mid) var(--ease),width var(--mid) var(--ease)}
+
+/* ---------- views ---------- */
+.view{display:none}
+.view.on{display:block;animation:viewIn var(--mid) var(--ease) both}
+
+/* ---------- matrix ---------- */
+.tablecard{background:var(--card);border:1px solid var(--line);border-radius:14px;
+           overflow:hidden;box-shadow:var(--shadow)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:15px 16px;text-align:center;border-bottom:1px solid var(--line)}
+thead th{
+  background:var(--navy);color:#fff;font-weight:600;font-size:12.5px;
+  letter-spacing:.3px;border-bottom:none;position:sticky;top:0;z-index:2
+}
+thead th small{display:block;font-weight:400;opacity:.62;font-size:11px;margin-top:3px;letter-spacing:0}
+tbody tr{animation:rise var(--mid) var(--ease) both;animation-delay:calc(var(--i,0)*60ms + 60ms)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#FBFCFE}
+td.name{text-align:left;font-weight:600;white-space:nowrap}
+td{transition:background var(--fast) var(--ease)}
+
+/* ---------- version chip ---------- */
+.v{
+  display:inline-block;min-width:82px;padding:5px 12px;border-radius:8px;
+  font-weight:600;font-size:13px;border:1px solid transparent;
+  animation:pop var(--mid) var(--ease) both;animation-delay:calc(var(--i,0)*60ms + 180ms);
+  transition:transform var(--fast) var(--ease);
+}
+tr:hover .v,li:hover .v{transform:scale(1.04)}
+.v.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+.v.old{background:var(--old-bg);color:var(--old);border-color:var(--old-line)}
+.v.wait{background:var(--wait-bg);color:var(--wait);border-color:var(--line);font-weight:400;font-style:italic}
+.none{color:#C6D0DB;font-size:17px}
+.meta{display:block;font-size:11px;color:var(--faint);font-weight:400;margin-top:5px;font-style:normal}
+.was{display:inline-block;font-size:10.5px;color:var(--faint);margin-top:4px;
+     text-decoration:line-through;opacity:0;animation:fadeIn var(--slow) var(--ease) .5s both}
+
+/* a cell whose version changed since the last refresh */
+.changed{animation:flash 2.6s var(--ease) both}
+.changed .v{animation:popHard 620ms var(--ease) both}
+
+/* ---------- cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  box-shadow:var(--shadow);
+  animation:rise var(--mid) var(--ease) both;animation-delay:calc(var(--i,0)*80ms + 60ms);
+  transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
+}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+.card .head{padding:16px 20px 14px;border-bottom:1px solid var(--line)}
+.card .head .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card h2{margin:0;font-size:17px;font-weight:600;color:var(--navy);letter-spacing:-.1px}
+.card .tag{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.card .tag.warn{color:var(--old);font-weight:600}
+.bar{height:4px;background:var(--line);border-radius:3px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:3px;width:0;
+       transition:width 1s var(--ease) .3s}
+.bar i.warn{background:var(--old)}
+.card ul{list-style:none;margin:0;padding:4px 0}
+.card li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 20px;
+         transition:background var(--fast) var(--ease)}
+.card li:hover{background:#FBFCFE}
+.card li + li{border-top:1px solid var(--line)}
+.card li .who{font-weight:600;font-size:14px}
+.card li .when{display:block;font-size:11px;color:var(--faint);font-weight:400;margin-top:2px}
+.empty{padding:16px 20px;color:var(--faint);font-style:italic;font-size:13px}
+
+/* ---------- footer ---------- */
+footer{margin-top:26px;color:var(--faint);font-size:12px;display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.key{display:inline-flex;align-items:center;gap:7px}
+.sw{width:11px;height:11px;border-radius:4px;border:1px solid}
+.sw.ok{background:var(--ok-bg);border-color:var(--ok-line)}
+.sw.old{background:var(--old-bg);border-color:var(--old-line)}
+.sw.wait{background:var(--wait-bg);border-color:var(--line)}
+
+/* ---------- toast ---------- */
+.toasts{position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:10px;z-index:50}
+.toast{
+  background:var(--navy);color:#fff;padding:13px 17px;border-radius:12px;font-size:13.5px;
+  box-shadow:0 12px 32px -10px rgba(22,28,43,.5);max-width:330px;
+  animation:toastIn var(--mid) var(--ease) both;
+}
+.toast.out{animation:toastOut var(--fast) var(--ease) both}
+.toast b{font-weight:600}
+.toast .sub{display:block;font-size:11.5px;opacity:.72;margin-top:3px}
+
+/* ---------- keyframes ---------- */
+@keyframes slideDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+@keyframes popHard{0%{transform:scale(.82)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes ping{0%{opacity:.9;transform:scale(.7)}70%,100%{opacity:0;transform:scale(1.9)}}
+@keyframes flash{0%{background:#FFF6DC}35%{background:#FFF6DC}100%{background:transparent}}
+@keyframes toastIn{from{opacity:0;transform:translateX(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateX(24px) scale(.96)}}
+
+
+/* ---------- connect modal / live state ---------- */
+.overlay{position:fixed;inset:0;background:rgba(22,28,43,.55);backdrop-filter:blur(6px);
+         z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.open{display:flex;animation:fadeIn var(--fast) var(--ease) both}
+.modal{background:var(--card);border-radius:18px;padding:34px;width:470px;max-width:100%;
+       box-shadow:0 24px 60px -20px rgba(22,28,43,.45);animation:modalIn var(--mid) var(--ease) both}
+.modal h2{font-size:19px;margin:0 0 8px}
+.modal p{font-size:13.5px;color:var(--muted);line-height:1.65;margin:0 0 20px}
+.modal label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
+.modal input{width:100%;padding:11px 14px;background:var(--bg);border:1px solid var(--line);
+             border-radius:10px;font:inherit;font-size:13px;outline:none;margin-bottom:14px}
+.modal input:focus{border-color:var(--navy)}
+.mbtn{width:100%;padding:12px;background:var(--navy);color:#fff;border:0;border-radius:10px;
+      font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:opacity var(--fast)}
+.mbtn:hover{opacity:.88}
+.mskip{width:100%;padding:10px;background:none;border:0;color:var(--muted);font:inherit;
+       font-size:12.5px;cursor:pointer;margin-top:6px}
+.mskip:hover{color:var(--ink)}
+.merr{display:none;font-size:12.5px;color:#96590A;background:var(--old-bg);
+      border:1px solid var(--old-line);border-radius:8px;padding:9px 12px;margin-bottom:12px}
+.scopes{font-size:11.5px;color:var(--faint);line-height:1.7;background:var(--bg);
+        border-radius:9px;padding:11px 13px;margin-bottom:18px}
+.scopes b{color:var(--muted);font-weight:600}
+.topbar .status{cursor:pointer}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(14px)}to{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::after{animation:none !important;transition-duration:1ms !important}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px 32px}
+  h1{font-size:21px}
+  th,td{padding:12px 10px;font-size:13px}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="brand">Advanced Business Solutions</div>
+    <h1>Release version matrix</h1>
+    <div class="spacer"></div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">loading</span></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true"  data-view="matrix">Matrix</button>
+    <button role="tab" aria-selected="false" data-view="product">By product</button>
+    <button role="tab" aria-selected="false" data-view="client">By client</button>
+    <span class="ink" id="ink"></span>
+  </div>
+
+  <div class="view on" id="view-matrix">
+    <div class="tablecard">
+      <table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+    </div>
+  </div>
+
+  <div class="view" id="view-product"><div class="cards" id="byProduct"></div></div>
+  <div class="view" id="view-client"><div class="cards" id="byClient"></div></div>
+
+  <footer>
+    <span class="key"><span class="sw ok"></span> on the newest version</span>
+    <span class="key"><span class="sw old"></span> behind</span>
+    <span class="key"><span class="sw wait"></span> not deployed yet</span>
+    <span class="key"><span class="none">&mdash;</span> does not have that product</span>
+    <span id="stamp"></span>
+  </footer>
+</div>
+
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>Connect to Azure DevOps</h2>
+    <p>Paste a personal access token to read the matrix live. It is kept in this
+       browser only &mdash; never sent anywhere except Azure DevOps, and never
+       stored in the page.</p>
+    <div class="merr" id="merr"></div>
+    <label for="pat">Personal access token</label>
+    <input type="password" id="pat" placeholder="Paste your PAT" autocomplete="off">
+    <div class="scopes">
+      Create one at <b><span id="patOrgHint">dev.azure.com</span>/_usersSettings/tokens</b> with just
+      <b>Code (Read)</b> and <b>Packaging (Read)</b>. Read-only is enough.
+    </div>
+    <button class="mbtn" id="connectBtn">Connect</button>
+    <button class="mskip" id="skipBtn">Continue with the published snapshot</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const BAKED = {
+  "organization": "ADVBUSSOL",
+  "project": "ABS-Central",
+  "generated": "2026-12-01T07:29:15Z",
+  "updated": "",
+  "customers": [
+    {
+      "id": "ABSDev",
+      "displayName": "ABS Dev Server"
+    },
+    {
+      "id": "AlMajal",
+      "displayName": "Al Majal Business Park"
+    },
+    {
+      "id": "Estarta",
+      "displayName": "Estarta Solutions"
+    },
+    {
+      "id": "JRF",
+      "displayName": "Jordan River Foundation"
+    },
+    {
+      "id": "TGS",
+      "displayName": "Technical Gas Pipeline Operation Services"
+    },
+    {
+      "id": "Waffir",
+      "displayName": "Waffir Hypermarket"
+    },
+    {
+      "id": "Waseela",
+      "displayName": "Waseela"
+    }
+  ],
+  "projects": [
+    {
+      "id": "approval-portal-frontend",
+      "displayName": "Approval Portal - Frontend",
+      "newest": null
+    },
+    {
+      "id": "approval-portal-backend",
+      "displayName": "Approval Portal - Backend",
+      "newest": null
+    }
+  ],
+  "grid": {
+    "approval-portal-frontend": {
+      "ABSDev": {
+        "version": null
+      },
+      "Waffir": {
+        "version": null
+      },
+      "JRF": {
+        "version": null
+      },
+      "TGS": {
+        "version": null
+      },
+      "AlMajal": {
+        "version": null
+      },
+      "Estarta": {
+        "version": null
+      },
+      "Waseela": {
+        "version": null
+      }
+    },
+    "approval-portal-backend": {
+      "ABSDev": {
+        "version": null
+      },
+      "Waffir": {
+        "version": null
+      },
+      "JRF": {
+        "version": null
+      },
+      "TGS": {
+        "version": null
+      },
+      "AlMajal": {
+        "version": null
+      },
+      "Estarta": {
+        "version": null
+      },
+      "Waseela": {
+        "version": null
+      }
+    }
+  }
+};
+let previous = null;          // last payload, for spotting what changed
+const flashing = new Set();   // "product|client" keys to highlight this render
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = c => c && c.deployedOn ? c.deployedOn.replace('T',' ').replace('Z','') : '';
+const isBehind = (cell, newest) => !!(cell && cell.version && newest && cell.version !== newest);
+
+/* Count a number up from zero. Small touch, but it makes the strip feel alive
+   on load instead of just appearing. */
+function countUp(el, to, suffix){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || to > 400) {
+    el.textContent = to + (suffix || ''); return;
+  }
+  const t0 = performance.now(), dur = 750;
+  (function step(t){
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + (suffix || '');
+    if (k < 1) requestAnimationFrame(step);
+  })(performance.now());
+}
+
+function chip(cell, newest, i){
+  if (!cell) return '<span class="none">&mdash;</span>';
+  if (!cell.version) return '<span class="v wait" style="--i:'+i+'">not deployed</span>';
+  return '<span class="v '+(isBehind(cell,newest)?'old':'ok')+'" style="--i:'+i+'">'+esc(cell.version)+'</span>';
+}
+
+function toast(html){
+  const t = document.createElement('div');
+  t.className = 'toast'; t.innerHTML = html;
+  $('toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 7000);
+}
+
+/* Compare the incoming payload with the last one. Anything that moved gets
+   flagged so the cell flashes, and announced as a toast. This is the whole
+   point of the page refreshing itself: you see the change happen. */
+function diff(next){
+  if (!previous) return;
+  const nameOf = (list, id) => (list.find(x => x.id === id) || {}).displayName || id;
+  (next.projects || []).forEach(p => {
+    const row = (next.grid || {})[p.id] || {};
+    const old = (previous.grid || {})[p.id] || {};
+    Object.keys(row).forEach(cust => {
+      const a = (old[cust] || {}).version, b = (row[cust] || {}).version;
+      if (a && b && a !== b) {
+        flashing.add(p.id + '|' + cust);
+        const back = a.localeCompare(b, undefined, {numeric:true}) > 0;
+        toast('<b>' + esc(nameOf(next.customers, cust)) + '</b> ' +
+              (back ? 'rolled back to' : 'moved to') + ' <b>' + esc(b) + '</b>' +
+              '<span class="sub">' + esc(p.displayName) + ' &middot; was ' + esc(a) + '</span>');
+      }
+    });
+  });
+  setTimeout(() => flashing.clear(), 3000);
+}
+
+function render(d){
+  const projects = d.projects || [], customers = d.customers || [], grid = d.grid || {};
+  const cell = (p,c) => (grid[p] || {})[c];
+  const changed = (p,c) => flashing.has(p + '|' + c);
+
+  let current = 0, expected = 0;
+  projects.forEach(p => customers.forEach(c => {
+    const cl = cell(p.id, c.id);
+    if (!cl) return;
+    expected++;
+    if (cl.version && !isBehind(cl, p.newest)) current++;
+  }));
+
+  // A cell has three states, not two: on the newest version, on an older
+  // one, or never deployed. 'expected - current' lumps the last two
+  // together, so a product with nothing deployed anywhere reported every
+  // client as behind while the list underneath correctly said there was
+  // nobody to chase. Behind means deployed AND out of date, which is
+  // precisely what this list already holds -- so count it, don't infer it.
+  const behindWho = [];
+  projects.forEach(p => customers.forEach(c => {
+    if (isBehind(cell(p.id, c.id), p.newest)) behindWho.push(c.displayName + ' · ' + p.displayName);
+  }));
+  const behind = behindWho.length;
+  const pct = expected ? Math.round(current / expected * 100) : 0;
+
+  /* ---- stat strip ---- */
+
+  $('stats').innerHTML =
+    '<div class="stat" style="--i:0">' +
+      '<svg class="ring" viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="22"/>' +
+      '<circle class="bar" id="ring" cx="26" cy="26" r="22"/></svg>' +
+      '<div><div class="label">Up to date</div>' +
+      '<div class="value"><span id="statCurrent">0</span><small> / ' + expected + '</small></div>' +
+      '<div class="note">' + pct + '% of installations</div></div></div>' +
+
+    '<div class="stat' + (behind ? ' warn' : '') + '" style="--i:1"><div>' +
+      '<div class="label">Behind</div><div class="value" id="statBehind">0</div>' +
+      '<div class="note">' + (behindWho.length ? esc(behindWho.slice(0,2).join(', ')) +
+        (behindWho.length > 2 ? ' +' + (behindWho.length - 2) + ' more' : '') : 'Nothing to chase') +
+      '</div></div></div>' +
+
+    '<div class="stat" style="--i:2"><div><div class="label">Clients</div>' +
+      '<div class="value" id="statClients">0</div>' +
+      '<div class="note">' + projects.length + ' products in the field</div></div></div>' +
+
+    '<div class="stat" style="--i:3"><div><div class="label">Last release recorded</div>' +
+      '<div class="value" style="font-size:19px">' +
+      (d.updated ? esc(d.updated.slice(0,10)) : '&mdash;') + '</div>' +
+      '<div class="note">' + (d.updated ? esc(d.updated.slice(11,16)) + ' UTC' : 'nothing yet') +
+      '</div></div></div>';
+
+  countUp($('statCurrent'), current);
+  countUp($('statBehind'), behind);
+  countUp($('statClients'), customers.length);
+  requestAnimationFrame(() => {
+    const r = $('ring'); if (r) r.style.strokeDashoffset = String(138 - 138 * pct / 100);
+  });
+
+  /* ---- matrix ---- */
+  $('head').innerHTML = '<th style="text-align:left">Client</th>' +
+    projects.map(p => '<th>' + esc(p.displayName) +
+      '<small>' + (p.newest ? 'newest ' + esc(p.newest) : 'nothing built yet') + '</small></th>').join('');
+
+  $('body').innerHTML = customers.map((c, ri) => {
+    const cells = projects.map(p => {
+      const cl = cell(p.id, c.id);
+      if (!cl) return '<td class="none">&mdash;</td>';
+      const body = chip(cl, p.newest, ri) +
+        (when(cl) ? '<span class="meta">' + esc(when(cl)) +
+          (cl.deployedBy ? ' &middot; ' + esc(cl.deployedBy) : '') + '</span>' : '') +
+        (changed(p.id, c.id) && cl.previous ? '<span class="was">' + esc(cl.previous) + '</span>' : '');
+      const cls = changed(p.id, c.id) ? ' class="changed"' : '';
+      return cl.runUrl
+        ? '<td' + cls + '><a href="' + esc(cl.runUrl) + '" style="text-decoration:none;color:inherit">' + body + '</a></td>'
+        : '<td' + cls + '>' + body + '</td>';
+    }).join('');
+    return '<tr style="--i:' + ri + '"><td class="name">' + esc(c.displayName) + '</td>' + cells + '</tr>';
+  }).join('');
+
+  /* ---- by product ---- */
+  $('byProduct').innerHTML = projects.map((p, i) => {
+    const mine = customers.filter(c => cell(p.id, c.id));
+    const late = mine.filter(c => isBehind(cell(p.id, c.id), p.newest)).length;
+    const ok = mine.length - late;
+    const rows = mine.map((c, ri) =>
+      '<li><span class="who">' + esc(c.displayName) +
+      (when(cell(p.id,c.id)) ? '<span class="when">' + esc(when(cell(p.id,c.id))) + '</span>' : '') +
+      '</span>' + chip(cell(p.id, c.id), p.newest, ri) + '</li>').join('');
+    return '<div class="card" style="--i:' + i + '"><div class="head"><div class="row">' +
+      '<h2>' + esc(p.displayName) + '</h2>' +
+      '<span class="tag' + (late ? ' warn' : '') + '">' + (late ? late + ' behind' : 'all current') + '</span>' +
+      '</div><div class="tag">' + (p.newest ? 'newest ' + esc(p.newest) : 'nothing built yet') +
+      ' &middot; ' + mine.length + ' client' + (mine.length === 1 ? '' : 's') + '</div>' +
+      '<div class="bar"><i class="' + (late ? 'warn' : '') + '" data-w="' +
+      (mine.length ? Math.round(ok / mine.length * 100) : 0) + '"></i></div></div>' +
+      (rows ? '<ul>' + rows + '</ul>' : '<div class="empty">No client has this product yet.</div>') + '</div>';
+  }).join('');
+
+  /* ---- by client ---- */
+  $('byClient').innerHTML = customers.map((c, i) => {
+    const mine = projects.filter(p => cell(p.id, c.id));
+    const late = mine.filter(p => isBehind(cell(p.id, c.id), p.newest)).length;
+    const ok = mine.length - late;
+    const rows = mine.map((p, ri) =>
+      '<li><span class="who">' + esc(p.displayName) +
+      (when(cell(p.id,c.id)) ? '<span class="when">' + esc(when(cell(p.id,c.id))) + '</span>' : '') +
+      '</span>' + chip(cell(p.id, c.id), p.newest, ri) + '</li>').join('');
+    return '<div class="card" style="--i:' + i + '"><div class="head"><div class="row">' +
+      '<h2>' + esc(c.displayName) + '</h2>' +
+      '<span class="tag' + (late ? ' warn' : '') + '">' + (late ? late + ' behind' : 'all current') + '</span>' +
+      '</div><div class="tag">' + mine.length + ' product' + (mine.length === 1 ? '' : 's') + '</div>' +
+      '<div class="bar"><i class="' + (late ? 'warn' : '') + '" data-w="' +
+      (mine.length ? Math.round(ok / mine.length * 100) : 0) + '"></i></div></div>' +
+      (rows ? '<ul>' + rows + '</ul>' : '<div class="empty">No products recorded.</div>') + '</div>';
+  }).join('');
+
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.bar i').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  });
+
+  $('stamp').textContent = d.updated
+    ? 'Last deployment recorded ' + d.updated.replace('T',' ').replace('Z','') + ' UTC'
+    : 'No deployments recorded yet';
+}
+
+/* ---- tabs, with a sliding underline ---- */
+const buttons = [...document.querySelectorAll('.tabs button')];
+function moveInk(btn){
+  const ink = $('ink');
+  ink.style.left = btn.offsetLeft + 'px';
+  ink.style.width = btn.offsetWidth + 'px';
+}
+buttons.forEach(b => b.addEventListener('click', () => {
+  buttons.forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  ['matrix','product','client'].forEach(v =>
+    $('view-' + v).classList.toggle('on', v === b.dataset.view));
+  moveInk(b);
+}));
+addEventListener('resize', () => moveInk(buttons.find(b => b.getAttribute('aria-selected') === 'true')));
+
+// ===========================================================================
+// LIVE DATA
+// The page reads the matrix straight out of Azure DevOps. Everything it needs
+// already lives there:
+//    customers.yml           the grid -- who has which product
+//    state/deployments.json  the ledger -- what version each client is on
+//    the feed                the newest version built for each product
+//
+// Azure DevOps serves all three with permissive CORS headers, so a browser can
+// call it directly. What it will not do is authenticate for free, and a token
+// baked into a public page is a published token. So the viewer supplies their
+// own: entered once, kept in this browser, never written into the page.
+//
+// With no token the page still renders the snapshot the pipeline published,
+// which is what makes it safe to hand to anyone.
+// ===========================================================================
+const CFG = { org: 'ADVBUSSOL', project: 'ABS-Central' };
+// The token is created in the SAME organisation this page reads from, so
+// spell that out rather than leaving a generic URL people have to translate.
+(function () {
+  var el = document.getElementById('patOrgHint');
+  if (el) { el.textContent = 'dev.azure.com/' + CFG.org; }
+})();const PAT_KEY = 'abs_release_pat';
+
+class AuthError extends Error {}
+
+function readPat(){
+  // #PAT=... lets this page be embedded in an Azure DevOps dashboard widget and
+  // authenticate itself. Consumed and stripped from the URL immediately.
+  if (location.hash.startsWith('#PAT=')) {
+    const p = decodeURIComponent(location.hash.slice(5));
+    if (p) {
+      try { localStorage.setItem(PAT_KEY, p); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+      return p;
+    }
+  }
+  try { return localStorage.getItem(PAT_KEY) || ''; } catch (e) { return ''; }
+}
+function savePat(p){ try { localStorage.setItem(PAT_KEY, p); } catch (e) {} }
+function clearPat(){ try { localStorage.removeItem(PAT_KEY); } catch (e) {} }
+
+async function adoJson(url, pat){
+  const r = await fetch(url, { headers: { Authorization: 'Basic ' + btoa(':' + pat) }, cache: 'no-store' });
+  // A bad token does not come back 401 -- Azure DevOps answers 203 with the
+  // sign-in page, so check the status rather than trusting r.ok.
+  if (r.status === 203 || r.status === 401 || r.status === 403) throw new AuthError('token rejected');
+  if (!r.ok) throw new Error(url.split('?')[0] + ' returned ' + r.status);
+  return r.json();
+}
+
+async function repoFile(path, pat){
+  const base = 'https://dev.azure.com/' + CFG.org + '/' + CFG.project +
+               '/_apis/git/repositories/' + CFG.repo + '/items';
+  const item = await adoJson(base + '?path=' + encodeURIComponent(path) +
+               '&includeContent=true&$format=json&api-version=7.1', pat);
+  return item.content;
+}
+
+function newerThan(a, b){
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+async function fetchLive(pat){
+  const [yamlText, ledgerText, feed] = await Promise.all([
+    repoFile('/customers.yml', pat),
+    repoFile('/state/deployments.json', pat).catch(() => '{}'),
+    adoJson('https://feeds.dev.azure.com/' + CFG.org + '/' + CFG.project +
+            '/_apis/packaging/feeds/' + CFG.feed +
+            '/packages?includeAllVersions=true&api-version=7.1-preview.1', pat)
+      .catch(() => ({ value: [] }))
+  ]);
+
+  const cfg = jsyaml.load(yamlText) || {};
+  const ledger = JSON.parse(ledgerText || '{}');
+  const current = ledger.current || {};
+
+  // newest built version per product, straight from the feed
+  const newest = {};
+  (feed.value || []).forEach(pkg => {
+    const vs = (pkg.versions || []).filter(v => !v.isDeleted).map(v => v.version);
+    if (vs.length) newest[pkg.name] = vs.reduce((a, b) => newerThan(a, b) ? a : b);
+  });
+
+  const projects = [], grid = {}, used = {};
+  Object.entries(cfg.projects || {}).forEach(([pid, proj]) => {
+    grid[pid] = {};
+    const deployed = [];
+    (proj.deployments || []).forEach(dep => {
+      const cid = dep.customer;
+      if (!cid) return;
+      used[cid] = true;
+      const rec = (current[pid] || {})[cid];
+      grid[pid][cid] = rec
+        ? { version: rec.version, previous: rec.previous, deployedOn: rec.deployedOn,
+            deployedBy: rec.deployedBy, runUrl: rec.runUrl }
+        : { version: null };
+      if (rec && rec.version) deployed.push(rec.version);
+    });
+    let top = newest[pid] || null;
+    if (!top && deployed.length) top = deployed.reduce((a, b) => newerThan(a, b) ? a : b);
+    projects.push({ id: pid, displayName: proj.displayName || pid, newest: top });
+  });
+
+  const customers = Object.keys(used)
+    .map(id => ({ id, displayName: ((cfg.customers || {})[id] || {}).displayName || id }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+  return {
+    organization: CFG.org, project: CFG.project,
+    generated: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    updated: ledger.updated || null,
+    customers, projects, grid
+  };
+}
+
+// ---------------------------------------------------------------------------
+const $$ = id => document.getElementById(id);
+const openModal  = () => {};   // the token dialog is gone
+const closeModal = () => $$('overlay').classList.remove('open');
+function modalError(msg){
+  const e = $$('merr');
+  if (!msg) { e.style.display = 'none'; return; }
+  e.textContent = msg; e.style.display = 'block';
+}
+function setStatus(text, live){
+  $$('statusText').textContent = text;
+  $$('status').classList.toggle('stale', !live);
+}
+
+// data.json sits next to this page and is refreshed by the release pipeline
+// after every deployment. Viewers without a token read that, so the page is
+// current for them too -- it just lags by however long the pipeline takes,
+// rather than being frozen at whenever the HTML was generated.
+//
+// Cache-busted: GitHub Pages serves with a long max-age, so without this a
+// browser would happily show yesterday's copy all day.
+async function fetchSnapshot(){
+  const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('snapshot ' + r.status);
+  return await r.json();
+}
+
+async function refresh(interactivePat){
+  // Live mode is gone: it read a repository that no longer exists, and it
+  // asked viewers to paste an Azure DevOps token into a web page. data.json
+  // beside this file is now the one source, rewritten by the CD pipeline
+  // after every deployment.
+  const pat = null;
+
+  if (!pat) {
+    try {
+      const snap = await fetchSnapshot();
+      diff(snap); render(snap); previous = snap;
+      const when = snap.generated ? new Date(snap.generated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+      setStatus('Published snapshot' + (when ? ' \u00b7 ' + when : '') + '', false);
+    } catch (e) {
+      // No data.json beside the page (opened straight from disk, say). The
+      // copy baked into this file is still better than a blank grid.
+      if (previous === null) { render(BAKED); previous = BAKED; }
+      setStatus('Published snapshot', false);
+    }
+    return;
+  }
+
+  try {
+    const d = await fetchLive(pat);
+    savePat(pat);
+    closeModal(); modalError('');
+    diff(d); render(d); previous = d;
+    setStatus('Live \u00b7 ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), true);
+  } catch (e) {
+    if (e instanceof AuthError) {
+      clearPat();
+      render(BAKED); previous = BAKED;
+      setStatus('Published snapshot', false);
+      modalError('That token was rejected. Check it has Code (Read) and Packaging (Read), and has not expired.');
+      openModal();
+      $$('pat').value = ''; $$('pat').focus();
+    } else {
+      // A network blip should not blank the page -- keep what is on screen.
+      setStatus('Reconnecting\u2026', false);
+      console.error(e);
+    }
+  }
+}
+
+$$('connectBtn').addEventListener('click', () => {
+  const p = $$('pat').value.trim();
+  if (!p) { modalError('Paste a token first.'); return; }
+  modalError(''); setStatus('Connecting\u2026', false);
+  refresh(p);
+});
+$$('skipBtn').addEventListener('click', () => { closeModal(); modalError(''); });
+$$('pat').addEventListener('input', () => modalError(''));
+$$('pat').addEventListener('keydown', e => { if (e.key === 'Enter') $$('connectBtn').click(); });
+
+
+render(BAKED);
+previous = BAKED;
+requestAnimationFrame(() => moveInk(buttons[0]));
+refresh();
+// Always tick. With a token this re-reads Azure DevOps; without one it
+// re-reads data.json. Either way an open page follows a deployment on its own.
+setInterval(refresh, 60000);
+</script>
+</body>
+</html>
+
