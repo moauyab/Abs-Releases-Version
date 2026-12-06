@@ -188,6 +188,32 @@ footer{margin-top:26px;color:var(--faint);font-size:12px;display:flex;flex-wrap:
 @keyframes toastOut{to{opacity:0;transform:translateX(24px) scale(.96)}}
 
 
+/* ---------- connect modal / live state ---------- */
+.overlay{position:fixed;inset:0;background:rgba(22,28,43,.55);backdrop-filter:blur(6px);
+         z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.open{display:flex;animation:fadeIn var(--fast) var(--ease) both}
+.modal{background:var(--card);border-radius:18px;padding:34px;width:470px;max-width:100%;
+       box-shadow:0 24px 60px -20px rgba(22,28,43,.45);animation:modalIn var(--mid) var(--ease) both}
+.modal h2{font-size:19px;margin:0 0 8px}
+.modal p{font-size:13.5px;color:var(--muted);line-height:1.65;margin:0 0 20px}
+.modal label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
+.modal input{width:100%;padding:11px 14px;background:var(--bg);border:1px solid var(--line);
+             border-radius:10px;font:inherit;font-size:13px;outline:none;margin-bottom:14px}
+.modal input:focus{border-color:var(--navy)}
+.mbtn{width:100%;padding:12px;background:var(--navy);color:#fff;border:0;border-radius:10px;
+      font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:opacity var(--fast)}
+.mbtn:hover{opacity:.88}
+.mskip{width:100%;padding:10px;background:none;border:0;color:var(--muted);font:inherit;
+       font-size:12.5px;cursor:pointer;margin-top:6px}
+.mskip:hover{color:var(--ink)}
+.merr{display:none;font-size:12.5px;color:#96590A;background:var(--old-bg);
+      border:1px solid var(--old-line);border-radius:8px;padding:9px 12px;margin-bottom:12px}
+.scopes{font-size:11.5px;color:var(--faint);line-height:1.7;background:var(--bg);
+        border-radius:9px;padding:11px 13px;margin-bottom:18px}
+.scopes b{color:var(--muted);font-weight:600}
+.topbar .status{cursor:pointer}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(14px)}to{opacity:1;transform:none}}
+
 @media (prefers-reduced-motion: reduce){
   *,*::after{animation:none !important;transition-duration:1ms !important}
 }
@@ -238,6 +264,25 @@ footer{margin-top:26px;color:var(--faint);font-size:12px;display:flex;flex-wrap:
   </footer>
 </div>
 
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>Connect to Azure DevOps</h2>
+    <p>The live matrix is read straight from Azure DevOps, so it is covered by
+       your project permissions rather than by this page. Paste a read-only
+       token to see it. The token stays in this browser &mdash; it is sent only
+       to Azure DevOps and never written into the page.</p>
+    <div class="merr" id="merr"></div>
+    <label for="pat">Personal access token</label>
+    <input type="password" id="pat" placeholder="Paste your PAT" autocomplete="off">
+    <div class="scopes">
+      Create one at <b><span id="patOrgHint">dev.azure.com</span>/_usersSettings/tokens</b> with
+      <b>Code (Read)</b> and nothing else. Read-only is all it can ever do.
+    </div>
+    <button class="mbtn" id="connectBtn">Connect</button>
+    <button class="mskip" id="skipBtn">Continue with the published snapshot</button>
+  </div>
+</div>
 
 <div class="toasts" id="toasts"></div>
 
@@ -538,28 +583,104 @@ buttons.forEach(b => b.addEventListener('click', () => {
 }));
 addEventListener('resize', () => moveInk(buttons.find(b => b.getAttribute('aria-selected') === 'true')));
 
-// ---------------------------------------------------------------------------
-// There is no live mode and no token.
+// ===========================================================================
+// LIVE DATA
+// One file, read straight out of the Azure DevOps repository:
 //
-// This page is served from github.io, so it is public: anything put in it is
-// published, a token included. It reads data.json beside it instead, and the
-// CD pipeline rewrites that file after every deployment -- so the page is as
-// current as the last release without anyone holding a credential.
+//    state/deployments.json   written by the CD Record job after every deploy
 //
-// The only token in this system belongs to the PIPELINE, not to the page:
-// GITHUB_PAT in the ABS-Release-Config variable group, which lets the Record
-// job push data.json to the dashboard repository. Readers need nothing.
+// It is already in the shape this page renders, so live mode is a fetch and a
+// JSON.parse. Azure DevOps serves it with CORS headers a browser accepts --
+// measured, including the preflight that an Authorization header triggers.
+//
+// What it will not do is authenticate for free, and a token baked into a page
+// served from github.io is a published token. So the viewer brings their own:
+// pasted once, kept in this browser, never written into the page. That also
+// means the live matrix is covered by Azure DevOps project permissions --
+// somebody without access to the project cannot read it, token or no token.
+//
+// This is the whole point of reading from Azure rather than from the public
+// file beside this page: there, a dialog would protect nothing, because the
+// file has its own URL and anyone can fetch it directly.
+// ===========================================================================
+const CFG = {
+  org:     'ADVBUSSOL',
+  project: 'ABS-Central',
+  repo:    'ABS Approval Portal Web',
+  // Written by the CD Record job, in the same shape this page renders.
+  ledger:  '/state/deployments.json'
+};
+// The token is created in the SAME organisation this page reads from, so
+// spell that out rather than leaving a generic URL people have to translate.
+(function () {
+  var el = document.getElementById('patOrgHint');
+  if (el) { el.textContent = 'dev.azure.com/' + CFG.org; }
+})();
+
+const PAT_KEY = 'abs_release_pat';
+
+class AuthError extends Error {}
+// The token is fine and the connection is fine -- the file is not there.
+class NotYetError extends Error {}
+
+function readPat(){
+  // Deliberately no #PAT=... in the URL. The original accepted one so the page
+  // could authenticate itself inside a dashboard widget, but URLs end up in
+  // history, bookmarks, referrer headers and server logs, and a credential
+  // does not belong in any of those. One paste a year is the whole cost.
+  try { return localStorage.getItem(PAT_KEY) || ''; } catch (e) { return ''; }
+}
+function savePat(p){ try { localStorage.setItem(PAT_KEY, p); } catch (e) {} }
+function clearPat(){ try { localStorage.removeItem(PAT_KEY); } catch (e) {} }
+
+async function adoJson(url, pat){
+  const r = await fetch(url, { headers: { Authorization: 'Basic ' + btoa(':' + pat) }, cache: 'no-store' });
+  // A bad token does not come back 401 -- Azure DevOps answers 203 with the
+  // sign-in page, so check the status rather than trusting r.ok.
+  if (r.status === 203 || r.status === 401 || r.status === 403) throw new AuthError('token rejected');
+  // 404 on an items request means the path is not in the repository. With a
+  // token that just authenticated, that is the file missing, not a fault.
+  if (r.status === 404) throw new NotYetError('not in the repository');
+  if (!r.ok) throw new Error(url.split('?')[0] + ' returned ' + r.status);
+  return r.json();
+}
+
+async function repoFile(path, pat){
+  const base = 'https://dev.azure.com/' + CFG.org + '/' + CFG.project +
+               '/_apis/git/repositories/' + CFG.repo + '/items';
+  const item = await adoJson(base + '?path=' + encodeURIComponent(path) +
+               '&includeContent=true&$format=json&api-version=7.1', pat);
+  return item.content;
+}
+
+async function fetchLive(pat){
+  // ONE request. The CD Record job writes this file in the same shape the page
+  // renders, so there is nothing to translate -- which is also why there is no
+  // second rendering path to drift out of step with the first.
+  const text = await repoFile(CFG.ledger, pat);
+  const d = JSON.parse(text || '{}');
+  d.generated = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  return d;
+}
+
 // ---------------------------------------------------------------------------
 const $$ = id => document.getElementById(id);
+const openModal  = () => { $$('overlay').classList.add('open'); $$('pat').focus(); };
+const closeModal = () => $$('overlay').classList.remove('open');
+function modalError(msg){
+  const e = $$('merr');
+  if (!msg) { e.style.display = 'none'; return; }
+  e.textContent = msg; e.style.display = 'block';
+}
 function setStatus(text, live){
   $$('statusText').textContent = text;
   $$('status').classList.toggle('stale', !live);
 }
 
-// data.json sits next to this page and is refreshed by the release pipeline
-// after every deployment. Viewers without a token read that, so the page is
-// current for them too -- it just lags by however long the pipeline takes,
-// rather than being frozen at whenever the HTML was generated.
+// data.json sits next to this page, for viewers with no token. It is PUBLIC:
+// anything in it can be read by anyone with the link, without opening this
+// page at all. Empty it and the matrix becomes token-only, with no change to
+// any code here -- the page simply finds nothing to fall back to.
 //
 // Cache-busted: GitHub Pages serves with a long max-age, so without this a
 // browser would happily show yesterday's copy all day.
@@ -569,27 +690,74 @@ async function fetchSnapshot(){
   return await r.json();
 }
 
-async function refresh(){
+async function refresh(interactivePat){
+  // interactivePat: what was just typed into the dialog. Otherwise whatever
+  // this browser has stored. Without either, the page falls through to the
+  // published snapshot -- it never blocks on the dialog.
+  const pat = interactivePat || readPat();
+
+  if (!pat) {
+    try {
+      const snap = await fetchSnapshot();
+      diff(snap); render(snap); previous = snap;
+      const when = snap.generated ? new Date(snap.generated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+      setStatus('Published snapshot' + (when ? ' \u00b7 ' + when : '') + '', false);
+    } catch (e) {
+      // No data.json beside the page (opened straight from disk, say). The
+      // copy baked into this file is still better than a blank grid.
+      if (previous === null) { render(BAKED); previous = BAKED; }
+      setStatus('Published snapshot', false);
+    }
+    return;
+  }
+
   try {
-    const snap = await fetchSnapshot();
-    diff(snap); render(snap); previous = snap;
-    const t = snap.generated
-      ? new Date(snap.generated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
-      : '';
-    setStatus('Updated' + (t ? ' \u00b7 ' + t : ''), true);
+    const d = await fetchLive(pat);
+    savePat(pat);
+    closeModal(); modalError('');
+    diff(d); render(d); previous = d;
+    setStatus('Live \u00b7 ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), true);
   } catch (e) {
-    // data.json is missing or unreachable -- opened straight from disk, say,
-    // or a network blip. The copy baked into this file is still better than a
-    // blank grid, and a blip must not wipe what is already on screen.
-    if (previous === null) { render(BAKED); previous = BAKED; }
-    setStatus('Showing the built-in snapshot', false);
-    console.error(e);
+    if (e instanceof AuthError) {
+      clearPat();
+      render(BAKED); previous = BAKED;
+      setStatus('Published snapshot', false);
+      modalError('That token was rejected. Check it has Code (Read), covers the ABS-Central project, and has not expired.');
+      openModal();
+      $$('pat').value = ''; $$('pat').focus();
+    } else if (e instanceof NotYetError) {
+      // The token worked. The ledger simply has not been written yet, which is
+      // true until the CD Record job has run once against this repository.
+      savePat(pat); closeModal(); modalError('');
+      setStatus('No deployments recorded yet', false);
+    } else {
+      // A network blip should not blank the page -- keep what is on screen.
+      setStatus('Reconnecting\u2026', false);
+      console.error(e);
+    }
   }
 }
+
+$$('connectBtn').addEventListener('click', () => {
+  const p = $$('pat').value.trim();
+  if (!p) { modalError('Paste a token first.'); return; }
+  modalError(''); setStatus('Connecting\u2026', false);
+  refresh(p);
+});
+$$('skipBtn').addEventListener('click', () => { closeModal(); modalError(''); });
+$$('pat').addEventListener('input', () => modalError(''));
+$$('pat').addEventListener('keydown', e => { if (e.key === 'Enter') $$('connectBtn').click(); });
+
 
 render(BAKED);
 previous = BAKED;
 requestAnimationFrame(() => moveInk(buttons[0]));
+
+// Ask once, and only when there is nothing stored. A returning viewer goes
+// straight to the live matrix; a first-time viewer sees the dialog over the
+// published snapshot and can dismiss it. refresh() runs either way, so the
+// grid is never empty behind the dialog.
+if (!readPat()) openModal();
 refresh();
 // Always tick. With a token this re-reads Azure DevOps; without one it
 // re-reads data.json. Either way an open page follows a deployment on its own.
