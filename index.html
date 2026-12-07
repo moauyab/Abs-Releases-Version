@@ -22,12 +22,41 @@
   --fast:220ms; --mid:420ms; --slow:700ms;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+/* The Azure DevOps "Embedded Webpage" widget frames this page with the
+   iframe's own scrolling suppressed, so a page taller than the widget could
+   not be scrolled at all -- no wheel, no scrollbar, no keyboard.
+
+   Giving body a bounded height and its own overflow makes BODY the scroll
+   container, which scrolls whether or not the surrounding frame allows the
+   frame itself to. Opened directly in a browser this looks and behaves
+   exactly as before: the scrollbar simply belongs to body instead of html. */
+html{margin:0;padding:0;height:100%;overflow:hidden}
+/* overflow:hidden on html is what makes body a REAL scroll container.
+   Without it the browser propagates body's overflow up to the viewport
+   and body never scrolls -- which is exactly what happened: scrollHeight
+   1595 against clientHeight 560, and scrollTop stuck at 0. */
+body{margin:0;padding:0;height:100%}
 body{
   background:var(--bg); color:var(--ink);
   font:15px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
   font-variant-numeric:tabular-nums;
+  overflow-y:auto; overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  /* Firefox */
+  scrollbar-width:thin;
+  scrollbar-color:rgba(22,28,43,.34) rgba(22,28,43,.07);
+}
+/* Always drawn, never an overlay that fades out: inside a small widget an
+   invisible scrollbar reads as "this page is stuck". */
+body::-webkit-scrollbar{width:11px}
+body::-webkit-scrollbar-track{background:rgba(22,28,43,.07)}
+body::-webkit-scrollbar-thumb{
+  background:rgba(22,28,43,.34); border-radius:6px;
+  border:2px solid transparent; background-clip:content-box;
+}
+body::-webkit-scrollbar-thumb:hover{
+  background:rgba(22,28,43,.55); background-clip:content-box;
 }
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px 48px}
 
