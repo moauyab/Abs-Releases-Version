@@ -691,48 +691,60 @@ async function fetchSnapshot(){
 }
 
 async function refresh(interactivePat){
-  // interactivePat: what was just typed into the dialog. Otherwise whatever
-  // this browser has stored. Without either, the page falls through to the
-  // published snapshot -- it never blocks on the dialog.
+  // ORDER MATTERS, and it used to be the other way round.
+  //
+  // data.json sits beside this page and the CD Record job pushes it on every
+  // deployment, so it is the source that is actually fed. Azure DevOps is
+  // read only as an UPGRADE on top of it, and today nothing writes the
+  // ledger there at all.
+  //
+  // Reading Azure first meant a stored token skipped data.json entirely, so
+  // a returning viewer got BAKED -- the snapshot frozen into this file -- and
+  // saw an empty grid. A first-time viewer got the real data (no token yet,
+  // so the snapshot path ran) and concluded the token had worked. It had not;
+  // they were looking at data.json the whole time.
+  //
+  // Same-origin, no credentials, no localStorage: this path also works inside
+  // an iframe, which the token path cannot rely on.
   const pat = interactivePat || readPat();
 
-  if (!pat) {
-    try {
-      const snap = await fetchSnapshot();
-      diff(snap); render(snap); previous = snap;
-      const when = snap.generated ? new Date(snap.generated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
-      setStatus('Published snapshot' + (when ? ' \u00b7 ' + when : '') + '', false);
-    } catch (e) {
-      // No data.json beside the page (opened straight from disk, say). The
-      // copy baked into this file is still better than a blank grid.
-      if (previous === null) { render(BAKED); previous = BAKED; }
-      setStatus('Published snapshot', false);
-    }
-    return;
+  let haveSnapshot = false;
+  try {
+    const snap = await fetchSnapshot();
+    diff(snap); render(snap); previous = snap;
+    const when = snap.generated ? new Date(snap.generated).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+    setStatus('Published snapshot' + (when ? ' · ' + when : ''), false);
+    haveSnapshot = true;
+  } catch (e) {
+    // No data.json beside the page (opened straight from disk, say). The copy
+    // baked into this file is still better than a blank grid.
+    if (previous === null) { render(BAKED); previous = BAKED; }
+    setStatus('Published snapshot', false);
   }
+
+  if (!pat) return;
 
   try {
     const d = await fetchLive(pat);
     savePat(pat);
     closeModal(); modalError('');
     diff(d); render(d); previous = d;
-    setStatus('Live \u00b7 ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), true);
+    setStatus('Live · ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), true);
   } catch (e) {
     if (e instanceof AuthError) {
+      // Leave the snapshot on screen -- it is real data, and better than the
+      // frozen BAKED copy this used to fall back to.
       clearPat();
-      render(BAKED); previous = BAKED;
-      setStatus('Published snapshot', false);
       modalError('That token was rejected. Check it has Code (Read), covers the ABS-Central project, and has not expired.');
       openModal();
       $$('pat').value = ''; $$('pat').focus();
     } else if (e instanceof NotYetError) {
-      // The token worked. The ledger simply has not been written yet, which is
-      // true until the CD Record job has run once against this repository.
+      // Expected: the Azure ledger does not exist. The snapshot is already
+      // rendered above, so there is nothing to do but keep the token.
       savePat(pat); closeModal(); modalError('');
-      setStatus('No deployments recorded yet', false);
     } else {
-      // A network blip should not blank the page -- keep what is on screen.
-      setStatus('Reconnecting\u2026', false);
+      // A network blip must not blank a grid that is already showing data.
+      if (!haveSnapshot) setStatus('Reconnecting…', false);
       console.error(e);
     }
   }
@@ -753,11 +765,12 @@ render(BAKED);
 previous = BAKED;
 requestAnimationFrame(() => moveInk(buttons[0]));
 
-// Ask once, and only when there is nothing stored. A returning viewer goes
-// straight to the live matrix; a first-time viewer sees the dialog over the
-// published snapshot and can dismiss it. refresh() runs either way, so the
-// grid is never empty behind the dialog.
-if (!readPat()) openModal();
+// Deliberately NOT opened on load. The grid fills from data.json on its own,
+// and an embedded widget that greets you with a modal just looks broken.
+// Click the status chip to connect a token.
+$$('status').style.cursor = 'pointer';
+$$('status').title = 'Connect an Azure DevOps token';
+$$('status').addEventListener('click', openModal);
 refresh();
 // Always tick. With a token this re-reads Azure DevOps; without one it
 // re-reads data.json. Either way an open page follows a deployment on its own.
