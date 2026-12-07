@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-07T14:55:47Z",
-  "updated": "2026-12-07T14:55:47Z",
+  "generated": "2026-12-07T17:26:48Z",
+  "updated": "2026-12-07T17:26:48Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -42,7 +42,7 @@
     {
       "id": "approval-portal-backend",
       "displayName": "Approval Portal - Backend",
-      "newest": "1.0.1"
+      "newest": "1.0.2"
     }
   ],
   "grid": {
@@ -111,12 +111,12 @@
         "version": null
       },
       "Estarta": {
-        "version": "1.0.1",
-        "previous": null,
+        "version": "1.0.2",
+        "previous": "1.0.1",
         "environment": "Production",
-        "deployedOn": "2026-12-07T14:49:02Z",
+        "deployedOn": "2026-12-07T17:26:48Z",
         "deployedBy": "Karam Albataineh ABS",
-        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=142"
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=146"
       },
       "Waseela": {
         "version": null
