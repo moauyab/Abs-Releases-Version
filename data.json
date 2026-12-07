@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-07T14:49:02Z",
-  "updated": "2026-12-07T14:49:02Z",
+  "generated": "2026-12-07T14:55:47Z",
+  "updated": "2026-12-07T14:55:47Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -73,7 +73,12 @@
         "version": null
       },
       "Estarta": {
-        "version": null
+        "version": "1.0.1",
+        "previous": null,
+        "environment": "Production",
+        "deployedOn": "2026-12-07T14:55:47Z",
+        "deployedBy": "Karam Albataineh ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=144"
       },
       "Waseela": {
         "version": null
