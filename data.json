@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-08T07:27:47Z",
-  "updated": "2026-12-08T07:27:47Z",
+  "generated": "2026-12-08T07:30:55Z",
+  "updated": "2026-12-08T07:30:55Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -100,12 +100,12 @@
         "version": null
       },
       "TGS": {
-        "version": "1.0.1",
-        "previous": null,
+        "version": "1.0.5",
+        "previous": "1.0.1",
         "environment": "Production",
-        "deployedOn": "2026-12-07T13:22:53Z",
+        "deployedOn": "2026-12-08T07:30:55Z",
         "deployedBy": "Karam Albataineh ABS",
-        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=141"
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=157"
       },
       "AlMajal": {
         "version": null
