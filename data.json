@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-09T14:13:43Z",
-  "updated": "2026-12-09T14:13:43Z",
+  "generated": "2026-12-09T14:14:10Z",
+  "updated": "2026-12-09T14:14:10Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -70,7 +70,12 @@
         "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=164"
       },
       "AlMajal": {
-        "version": null
+        "version": "1.0.6",
+        "previous": null,
+        "environment": "Production",
+        "deployedOn": "2026-12-09T14:14:10Z",
+        "deployedBy": "Moawiah Bdour ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=167"
       },
       "Estarta": {
         "version": "1.0.3",
