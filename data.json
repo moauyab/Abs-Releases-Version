@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-09T12:42:37Z",
-  "updated": "2026-12-09T12:42:37Z",
+  "generated": "2026-12-09T14:11:37Z",
+  "updated": "2026-12-09T14:11:37Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -10,7 +10,7 @@
     },
     {
       "id": "AlMajal",
-      "displayName": "Al Majal Business Park"
+      "displayName": "Al Majal"
     },
     {
       "id": "Estarta",
@@ -86,12 +86,12 @@
     },
     "approval-portal-backend": {
       "ABSDev": {
-        "version": "1.0.1",
-        "previous": "1.0.9",
+        "version": "1.0.8",
+        "previous": "1.0.1",
         "environment": "Dev",
-        "deployedOn": "2026-12-07T09:52:21Z",
-        "deployedBy": "Karam Albataineh ABS",
-        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=139"
+        "deployedOn": "2026-12-09T14:11:37Z",
+        "deployedBy": "Moawiah Bdour ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=166"
       },
       "Waffir": {
         "version": null
