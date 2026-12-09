@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-09T12:40:18Z",
-  "updated": "2026-12-09T12:40:18Z",
+  "generated": "2026-12-09T12:42:37Z",
+  "updated": "2026-12-09T12:42:37Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -42,7 +42,7 @@
     {
       "id": "approval-portal-backend",
       "displayName": "Approval Portal - Backend",
-      "newest": "1.0.5"
+      "newest": "1.0.8"
     }
   ],
   "grid": {
@@ -100,12 +100,12 @@
         "version": null
       },
       "TGS": {
-        "version": "1.0.5",
-        "previous": "1.0.1",
+        "version": "1.0.8",
+        "previous": "1.0.5",
         "environment": "Production",
-        "deployedOn": "2026-12-08T07:30:55Z",
+        "deployedOn": "2026-12-09T12:42:37Z",
         "deployedBy": "Karam Albataineh ABS",
-        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=157"
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=165"
       },
       "AlMajal": {
         "version": null
