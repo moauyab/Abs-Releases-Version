@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-09T14:36:03Z",
-  "updated": "2026-12-09T14:36:03Z",
+  "generated": "2026-12-09T14:36:50Z",
+  "updated": "2026-12-09T14:36:50Z",
   "customers": [
     {
       "id": "ABSDev",
@@ -107,7 +107,12 @@
         "version": null
       },
       "JRF": {
-        "version": null
+        "version": "1.0.8",
+        "previous": null,
+        "environment": "Production",
+        "deployedOn": "2026-12-09T14:36:50Z",
+        "deployedBy": "Moawiah Bdour ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=168"
       },
       "TGS": {
         "version": "1.0.8",
