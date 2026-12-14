@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-14T14:48:40Z",
-  "updated": "2026-12-14T14:48:40Z",
+  "generated": "2026-12-14T14:52:39Z",
+  "updated": "2026-12-14T14:52:39Z",
   "customers": [
     {
       "id": "ABS",
@@ -152,6 +152,14 @@
       },
       "Waseela": {
         "version": null
+      },
+      "ABS": {
+        "version": "1.0.8",
+        "previous": null,
+        "environment": "Production",
+        "deployedOn": "2026-12-14T14:52:39Z",
+        "deployedBy": "Ahmad Moshtha ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=175"
       }
     }
   }
