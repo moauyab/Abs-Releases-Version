@@ -1,8 +1,8 @@
 {
   "organization": "ADVBUSSOL",
   "project": "ABS-Central",
-  "generated": "2026-12-14T14:52:39Z",
-  "updated": "2026-12-14T14:52:39Z",
+  "generated": "2026-12-16T14:09:13Z",
+  "updated": "2026-12-16T14:09:13Z",
   "customers": [
     {
       "id": "ABS",
@@ -41,7 +41,7 @@
     {
       "id": "approval-portal-frontend",
       "displayName": "Approval Portal - Frontend",
-      "newest": "1.0.6"
+      "newest": "1.0.7"
     },
     {
       "id": "approval-portal-backend",
@@ -60,7 +60,12 @@
         "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=173"
       },
       "Waffir": {
-        "version": null
+        "version": "1.0.7",
+        "previous": null,
+        "environment": "Production",
+        "deployedOn": "2026-12-16T14:09:13Z",
+        "deployedBy": "Ahmad Moshtha ABS",
+        "runUrl": "https://dev.azure.com/ADVBUSSOL/ABS-Central/_build/results?buildId=178"
       },
       "JRF": {
         "version": "1.0.6",
